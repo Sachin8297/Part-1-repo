@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>All Work — Studio Tracker</title>
+<style>
+  /* ── Reset & tokens ───────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:          #f5f5f4;
+    --surface:     #ffffff;
+    --border:      #e5e7eb;
+    --text:        #111827;
+    --text-muted:  #6b7280;
+    --accent:      #2563eb;
+
+    --urgent-bg:   #fff1f2;
+    --urgent-text: #be123c;
+    --urgent-border:#fda4af;
+
+    --blocked-bg:  #fff7ed;
+    --blocked-text:#c2410c;
+    --blocked-border:#fdba74;
+
+    --late-bg:     #fef2f2;
+    --late-text:   #dc2626;
+
+    --review-bg:   #eff6ff;
+    --review-text: #1d4ed8;
+
+    --done-bg:     #f0fdf4;
+    --done-text:   #15803d;
+
+    --todo-bg:     #f9fafb;
+    --todo-text:   #374151;
+
+    --inprog-bg:   #faf5ff;
+    --inprog-text: #7e22ce;
+
+    --radius:      8px;
+    --shadow:      0 1px 3px rgba(0,0,0,.08);
+    --shadow-md:   0 4px 12px rgba(0,0,0,.12);
+
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  [data-theme="dark"] {
+    --bg:          #0f172a;
+    --surface:     #1e293b;
+    --border:      #334155;
+    --text:        #f1f5f9;
+    --text-muted:  #94a3b8;
+
+    --urgent-bg:   #2d1218;
+    --urgent-text: #fca5a5;
+    --urgent-border:#7f1d1d;
+
+    --blocked-bg:  #1c1208;
+    --blocked-text:#fdba74;
+    --blocked-border:#78350f;
+
+    --late-bg:     #1f1414;
+    --late-text:   #fca5a5;
+
+    --review-bg:   #0f1a30;
+    --review-text: #93c5fd;
+
+    --done-bg:     #0a1f10;
+    --done-text:   #86efac;
+
+    --todo-bg:     #1e293b;
+    --todo-text:   #cbd5e1;
+
+    --inprog-bg:   #1a0f2e;
+    --inprog-text: #c084fc;
+  }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.5;
+    transition: background .2s, color .2s;
+  }
+
+  /* ── Layout ───────────────────────────────────────────────────── */
+  .app-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 20px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: var(--shadow);
+  }
+  .header-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: 56px;
+    flex-wrap: wrap;
+    padding: 8px 0;
+  }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .logo { font-weight: 700; font-size: 16px; color: var(--accent); letter-spacing: -.3px; }
+  .page-title { font-weight: 600; font-size: 15px; color: var(--text); }
+
+  .header-right { display: flex; align-items: center; gap: 8px; }
+
+  /* ── Theme toggle ─────────────────────────────────────────────── */
+  .theme-toggle {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 20px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    transition: background .15s;
+  }
+  .theme-toggle:hover { background: var(--border); }
+
+  /* ── Summary bar ──────────────────────────────────────────────── */
+  .summary-bar {
+    max-width: 1280px;
+    margin: 16px auto 0;
+    padding: 0 20px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .summary-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    flex: 1;
+    min-width: 110px;
+    cursor: pointer;
+    transition: box-shadow .15s, border-color .15s;
+    text-align: center;
+  }
+  .summary-card:hover { box-shadow: var(--shadow-md); }
+  .summary-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(37,99,235,.2); }
+  .summary-card.urgent-card  { border-color: var(--urgent-border); background: var(--urgent-bg); }
+  .summary-card.blocked-card { border-color: var(--blocked-border); background: var(--blocked-bg); }
+  .summary-card.late-card    { border-color: var(--urgent-border); background: var(--late-bg); }
+
+  .summary-num { font-size: 26px; font-weight: 700; line-height: 1.1; }
+  .summary-label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted); margin-top: 2px; }
+  .urgent-card .summary-num, .urgent-card .summary-label { color: var(--urgent-text); }
+  .blocked-card .summary-num, .blocked-card .summary-label { color: var(--blocked-text); }
+  .late-card .summary-num, .late-card .summary-label { color: var(--late-text); }
+
+  /* ── Filter row ───────────────────────────────────────────────── */
+  .filter-bar {
+    max-width: 1280px;
+    margin: 12px auto 0;
+    padding: 0 20px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .filter-group { display: flex; align-items: center; gap: 6px; }
+  .filter-label { font-size: 12px; font-weight: 500; color: var(--text-muted); }
+
+  select, .search-input {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+    color: var(--text);
+    cursor: pointer;
+    outline: none;
+    transition: border-color .15s;
+  }
+  select:focus, .search-input:focus { border-color: var(--accent); }
+  .search-input { min-width: 200px; }
+
+  .btn-reset {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .btn-reset:hover { background: var(--border); }
+
+  /* ── State toggle ─────────────────────────────────────────────── */
+  .state-bar {
+    max-width: 1280px;
+    margin: 10px auto 0;
+    padding: 0 20px;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .state-label { font-size: 12px; color: var(--text-muted); font-weight: 500; margin-right: 2px; }
+  .state-btn {
+    padding: 4px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 12px;
+    cursor: pointer;
+    color: var(--text-muted);
+    transition: all .15s;
+  }
+  .state-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  /* ── Main content ─────────────────────────────────────────────── */
+  .main {
+    max-width: 1280px;
+    margin: 16px auto 40px;
+    padding: 0 20px;
+  }
+
+  /* ── Section header ───────────────────────────────────────────── */
+  .section {
+    margin-bottom: 24px;
+  }
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    padding: 6px 0;
+    border-bottom: 2px solid var(--border);
+  }
+  .section-title {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .6px;
+    color: var(--text-muted);
+  }
+  .section-title.urgent { color: var(--urgent-text); }
+  .section-title.blocked { color: var(--blocked-text); }
+  .section-title.inprog { color: var(--inprog-text); }
+  .section-count {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 10px;
+    background: var(--border);
+    color: var(--text-muted);
+  }
+
+  /* ── Work card grid ───────────────────────────────────────────── */
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 10px;
+  }
+
+  /* ── Work card ────────────────────────────────────────────────── */
+  .work-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: var(--shadow);
+    transition: box-shadow .15s, transform .1s;
+    position: relative;
+    overflow: hidden;
+  }
+  .work-card:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
+  .work-card.urgent  { border-left: 3px solid var(--urgent-text); }
+  .work-card.blocked { border-left: 3px solid var(--blocked-text); }
+  .work-card.late    { border-left: 3px solid var(--late-text); }
+
+  .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .card-title { font-weight: 600; font-size: 13px; line-height: 1.4; flex: 1; }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .badge-urgent   { background: var(--urgent-bg);  color: var(--urgent-text);  border: 1px solid var(--urgent-border); }
+  .badge-blocked  { background: var(--blocked-bg); color: var(--blocked-text); border: 1px solid var(--blocked-border); }
+  .badge-inprog   { background: var(--inprog-bg);  color: var(--inprog-text); }
+  .badge-review   { background: var(--review-bg);  color: var(--review-text); }
+  .badge-todo     { background: var(--todo-bg);     color: var(--todo-text); }
+  .badge-done     { background: var(--done-bg);     color: var(--done-text); }
+
+  .card-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .meta-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 11px;
+    background: var(--bg);
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+  }
+  .meta-chip.type { font-style: italic; }
+
+  .card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .due-date { font-size: 12px; font-weight: 600; }
+  .due-date.overdue  { color: var(--late-text); }
+  .due-date.today    { color: var(--blocked-text); }
+  .due-date.upcoming { color: var(--text-muted); }
+
+  .owners { display: flex; gap: 4px; }
+  .avatar {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--surface);
+    margin-left: -6px;
+    position: relative;
+    cursor: default;
+  }
+  .avatar:first-child { margin-left: 0; }
+
+  /* ── Empty state ──────────────────────────────────────────────── */
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-muted);
+  }
+  .empty-icon { font-size: 48px; margin-bottom: 16px; }
+  .empty-title { font-size: 18px; font-weight: 600; margin-bottom: 8px; color: var(--text); }
+  .empty-desc { font-size: 14px; }
+
+  /* ── Result count ─────────────────────────────────────────────── */
+  .result-info {
+    max-width: 1280px;
+    margin: 10px auto 0;
+    padding: 0 20px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  /* ── Responsive ───────────────────────────────────────────────── */
+  @media (max-width: 640px) {
+    .summary-bar { gap: 8px; }
+    .summary-card { min-width: 80px; padding: 10px 12px; }
+    .summary-num { font-size: 20px; }
+    .filter-bar { gap: 6px; }
+    .search-input { min-width: 140px; }
+    .card-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ── Tooltip ──────────────────────────────────────────────────── */
+  [data-tooltip] { position: relative; }
+  [data-tooltip]:hover::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1e293b;
+    color: #f1f5f9;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 999;
+  }
+</style>
+</head>
+<body>
+
+<!-- ── Header ─────────────────────────────────────────────────────── -->
+<header class="app-header">
+  <div class="header-inner">
+    <div class="header-left">
+      <span class="logo">Studio</span>
+      <span class="page-title">All Work</span>
+    </div>
+    <div class="header-right">
+      <span id="today-badge" style="font-size:12px;color:var(--text-muted)"></span>
+      <button class="theme-toggle" id="themeBtn" aria-label="Toggle theme">
+        <span id="themeIcon">🌙</span> <span id="themeLabel">Dark</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- ── Summary bar (the 3 questions at a glance) ──────────────────── -->
+<div class="summary-bar" id="summaryBar">
+  <div class="summary-card urgent-card" id="sc-urgent" data-filter="urgent" role="button" tabindex="0">
+    <div class="summary-num" id="num-urgent">—</div>
+    <div class="summary-label">🚨 Urgent</div>
+  </div>
+  <div class="summary-card blocked-card" id="sc-blocked" data-filter="blocked" role="button" tabindex="0">
+    <div class="summary-num" id="num-blocked">—</div>
+    <div class="summary-label">🔴 Blocked</div>
+  </div>
+  <div class="summary-card late-card" id="sc-late" data-filter="late" role="button" tabindex="0">
+    <div class="summary-num" id="num-late">—</div>
+    <div class="summary-label">⏰ Overdue</div>
+  </div>
+  <div class="summary-card" id="sc-review" data-filter="review" role="button" tabindex="0">
+    <div class="summary-num" id="num-review">—</div>
+    <div class="summary-label">👀 Review</div>
+  </div>
+  <div class="summary-card" id="sc-inprog" data-filter="inprog" role="button" tabindex="0">
+    <div class="summary-num" id="num-inprog">—</div>
+    <div class="summary-label">⚡ In Progress</div>
+  </div>
+  <div class="summary-card" id="sc-todo" data-filter="todo" role="button" tabindex="0">
+    <div class="summary-num" id="num-todo">—</div>
+    <div class="summary-label">📋 To Do</div>
+  </div>
+  <div class="summary-card" id="sc-done" data-filter="done" role="button" tabindex="0">
+    <div class="summary-num" id="num-done">—</div>
+    <div class="summary-label">✅ Done</div>
+  </div>
+  <div class="summary-card" id="sc-all" data-filter="all" role="button" tabindex="0" style="border-color:var(--accent)">
+    <div class="summary-num" id="num-all">—</div>
+    <div class="summary-label">📁 Total</div>
+  </div>
+</div>
+
+<!-- ── Filter bar ─────────────────────────────────────────────────── -->
+<div class="filter-bar">
+  <div class="filter-group">
+    <label class="filter-label" for="searchInput">Search</label>
+    <input class="search-input" id="searchInput" type="search" placeholder="Title, ID, owner…" />
+  </div>
+  <div class="filter-group">
+    <label class="filter-label" for="clientFilter">Client</label>
+    <select id="clientFilter">
+      <option value="">All clients</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label class="filter-label" for="ownerFilter">Owner</label>
+    <select id="ownerFilter">
+      <option value="">All owners</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label class="filter-label" for="typeFilter">Type</label>
+    <select id="typeFilter">
+      <option value="">All types</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label class="filter-label" for="priorityFilter">Priority</label>
+    <select id="priorityFilter">
+      <option value="">All priorities</option>
+      <option value="urgent">Urgent</option>
+      <option value="high">High</option>
+      <option value="normal">Normal</option>
+      <option value="low">Low</option>
+    </select>
+  </div>
+  <button class="btn-reset" id="resetBtn">Reset</button>
+</div>
+
+<!-- ── State toggle ────────────────────────────────────────────────── -->
+<div class="state-bar">
+  <span class="state-label">View:</span>
+  <button class="state-btn active" data-state="normal" id="stateNormal">Normal</button>
+  <button class="state-btn" data-state="empty" id="stateEmpty">Empty</button>
+  <button class="state-btn" data-state="overloaded" id="stateOverloaded">Overloaded (5×)</button>
+</div>
+
+<!-- ── Result count ───────────────────────────────────────────────── -->
+<div class="result-info" id="resultInfo"></div>
+
+<!-- ── Main list ──────────────────────────────────────────────────── -->
+<main class="main" id="mainContent"></main>
+
+<script>
+// ── Data & state ──────────────────────────────────────────────────
+let RAW_ITEMS = [];
+let ALL_ITEMS = [];
+let people = [];
+let today = '';
+
+let activeStatusFilter = 'all';
+let viewState = 'normal'; // normal | empty | overloaded
+
+const filters = {
+  search: '',
+  client: '',
+  owner: '',
+  type: '',
+  priority: '',
+};
+
+// ── Theme ─────────────────────────────────────────────────────────
+const themeBtn = document.getElementById('themeBtn');
+const themeIcon = document.getElementById('themeIcon');
+const themeLabel = document.getElementById('themeLabel');
+let dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+applyTheme();
+themeBtn.addEventListener('click', () => { dark = !dark; applyTheme(); });
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  themeIcon.textContent = dark ? '☀️' : '🌙';
+  themeLabel.textContent = dark ? 'Light' : 'Dark';
+}
+
+// ── Load data ─────────────────────────────────────────────────────
+async function loadData() {
+  const [workRes, peopleRes] = await Promise.all([
+    fetch('data/work-items.json'),
+    fetch('data/people-and-clients.json'),
+  ]);
+  const workData = await workRes.json();
+  const pd = await peopleRes.json();
+
+  today = workData.today;
+  document.getElementById('today-badge').textContent = `Today: ${formatDate(today)}`;
+  RAW_ITEMS = workData.items;
+  people = pd.people;
+
+  populateFilters(pd);
+  applyViewState();
+}
+
+// ── Build the item list based on view state ───────────────────────
+function applyViewState() {
+  if (viewState === 'empty') {
+    ALL_ITEMS = [];
+  } else if (viewState === 'overloaded') {
+    ALL_ITEMS = [];
+    for (let i = 0; i < 5; i++) {
+      RAW_ITEMS.forEach(item => {
+        ALL_ITEMS.push({ ...item, id: `${item.id}-x${i+1}` });
+      });
+    }
+  } else {
+    ALL_ITEMS = [...RAW_ITEMS];
+  }
+  updateSummary();
+  render();
+}
+
+// ── Populate selects ──────────────────────────────────────────────
+function populateFilters(pd) {
+  const clientSel = document.getElementById('clientFilter');
+  pd.clients.forEach(c => {
+    const o = document.createElement('option');
+    o.value = c.name; o.textContent = c.name;
+    clientSel.appendChild(o);
+  });
+
+  const ownerSel = document.getElementById('ownerFilter');
+  pd.people.forEach(p => {
+    const o = document.createElement('option');
+    o.value = p.initials; o.textContent = `${p.initials} – ${p.name}`;
+    ownerSel.appendChild(o);
+  });
+
+  const types = [...new Set(RAW_ITEMS.map(i => i.type))].sort();
+  const typeSel = document.getElementById('typeFilter');
+  types.forEach(t => {
+    const o = document.createElement('option');
+    o.value = t; o.textContent = t;
+    typeSel.appendChild(o);
+  });
+}
+
+// ── Filter logic ──────────────────────────────────────────────────
+function getFilteredItems() {
+  return ALL_ITEMS.filter(item => {
+    if (activeStatusFilter === 'urgent')  return item.priority === 'urgent' && item.status !== 'done';
+    if (activeStatusFilter === 'blocked') return item.status === 'blocked';
+    if (activeStatusFilter === 'late')    return isOverdue(item) && item.status !== 'done';
+    if (activeStatusFilter === 'review')  return item.status === 'client_review';
+    if (activeStatusFilter === 'inprog')  return item.status === 'in_progress';
+    if (activeStatusFilter === 'todo')    return item.status === 'todo';
+    if (activeStatusFilter === 'done')    return item.status === 'done';
+
+    if (filters.search) {
+      const q = filters.search.toLowerCase();
+      const hit = item.title.toLowerCase().includes(q)
+        || item.id.toLowerCase().includes(q)
+        || item.client.toLowerCase().includes(q)
+        || item.owners.some(o => o.toLowerCase().includes(q));
+      if (!hit) return false;
+    }
+    if (filters.client && item.client !== filters.client) return false;
+    if (filters.owner && !item.owners.includes(filters.owner)) return false;
+    if (filters.type && item.type !== filters.type) return false;
+    if (filters.priority && item.priority !== filters.priority) return false;
+    return true;
+  });
+}
+
+function isOverdue(item) {
+  return item.due < today;
+}
+
+function isDueToday(item) {
+  return item.due === today;
+}
+
+// ── Summary counts ────────────────────────────────────────────────
+function updateSummary() {
+  const items = ALL_ITEMS;
+  set('num-urgent',  items.filter(i => i.priority === 'urgent' && i.status !== 'done').length);
+  set('num-blocked', items.filter(i => i.status === 'blocked').length);
+  set('num-late',    items.filter(i => isOverdue(i) && i.status !== 'done').length);
+  set('num-review',  items.filter(i => i.status === 'client_review').length);
+  set('num-inprog',  items.filter(i => i.status === 'in_progress').length);
+  set('num-todo',    items.filter(i => i.status === 'todo').length);
+  set('num-done',    items.filter(i => i.status === 'done').length);
+  set('num-all',     items.length);
+}
+function set(id, val) { document.getElementById(id).textContent = val; }
+
+// ── Sort: urgent/blocked/overdue first ───────────────────────────
+function sortItems(items) {
+  const rank = item => {
+    let r = 0;
+    if (item.status === 'blocked') r += 100;
+    if (item.priority === 'urgent') r += 80;
+    if (isOverdue(item) && item.status !== 'done') r += 60;
+    if (isDueToday(item) && item.status !== 'done') r += 40;
+    if (item.priority === 'high') r += 20;
+    if (item.status === 'in_progress') r += 10;
+    if (item.status === 'done') r -= 100;
+    return r;
+  };
+  return [...items].sort((a, b) => rank(b) - rank(a));
+}
+
+// ── Group items into sections ─────────────────────────────────────
+function groupItems(items) {
+  const groups = {
+    blocked: [],
+    urgent:  [],
+    late:    [],
+    today:   [],
+    inprog:  [],
+    review:  [],
+    todo:    [],
+    done:    [],
+  };
+  items.forEach(item => {
+    if (item.status === 'done') { groups.done.push(item); return; }
+    if (item.status === 'blocked') { groups.blocked.push(item); return; }
+    if (item.priority === 'urgent') { groups.urgent.push(item); return; }
+    if (isOverdue(item)) { groups.late.push(item); return; }
+    if (isDueToday(item)) { groups.today.push(item); return; }
+    if (item.status === 'in_progress') { groups.inprog.push(item); return; }
+    if (item.status === 'client_review') { groups.review.push(item); return; }
+    groups.todo.push(item);
+  });
+  return groups;
+}
+
+// ── Render ────────────────────────────────────────────────────────
+function render() {
+  const container = document.getElementById('mainContent');
+  const info = document.getElementById('resultInfo');
+  const filtered = getFilteredItems();
+  const sorted = sortItems(filtered);
+
+  info.textContent = `Showing ${sorted.length} of ${ALL_ITEMS.length} items`;
+
+  if (sorted.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">🗂️</div>
+        <div class="empty-title">${ALL_ITEMS.length === 0 ? 'No work items loaded' : 'No items match your filters'}</div>
+        <div class="empty-desc">${ALL_ITEMS.length === 0 ? 'The data/work-items.json has no items.' : 'Try clearing some filters to see more results.'}</div>
+      </div>`;
+    return;
+  }
+
+  // For summary-card filters, don't group — just flat list
+  if (activeStatusFilter !== 'all') {
+    container.innerHTML = `
+      <div class="section">
+        <div class="card-grid">${sorted.map(renderCard).join('')}</div>
+      </div>`;
+    return;
+  }
+
+  // Grouped view
+  const groups = groupItems(sorted);
+  const sections = [
+    { key: 'blocked', label: '🔴 Blocked', cls: 'blocked' },
+    { key: 'urgent',  label: '🚨 Urgent',  cls: 'urgent'  },
+    { key: 'late',    label: '⏰ Overdue', cls: 'urgent'  },
+    { key: 'today',   label: '📅 Due Today',cls: 'inprog' },
+    { key: 'inprog',  label: '⚡ In Progress', cls: 'inprog' },
+    { key: 'review',  label: '👀 Awaiting Client Review', cls: '' },
+    { key: 'todo',    label: '📋 To Do',   cls: '' },
+    { key: 'done',    label: '✅ Done',    cls: '' },
+  ];
+
+  let html = '';
+  sections.forEach(({ key, label, cls }) => {
+    const items = groups[key];
+    if (!items || items.length === 0) return;
+    html += `
+      <div class="section">
+        <div class="section-header">
+          <span class="section-title ${cls}">${label}</span>
+          <span class="section-count">${items.length}</span>
+        </div>
+        <div class="card-grid">${items.map(renderCard).join('')}</div>
+      </div>`;
+  });
+  container.innerHTML = html;
+}
+
+function renderCard(item) {
+  const overdue = isOverdue(item) && item.status !== 'done';
+  const dueToday = isDueToday(item) && item.status !== 'done';
+  const extraCls = item.status === 'blocked' ? 'blocked'
+    : item.priority === 'urgent' ? 'urgent'
+    : overdue ? 'late' : '';
+
+  const statusBadge = {
+    blocked:       '<span class="badge badge-blocked">Blocked</span>',
+    client_review: '<span class="badge badge-review">In Review</span>',
+    in_progress:   '<span class="badge badge-inprog">In Progress</span>',
+    todo:          '<span class="badge badge-todo">To Do</span>',
+    done:          '<span class="badge badge-done">Done</span>',
+  }[item.status] || '';
+
+  const dueClass = overdue ? 'overdue' : dueToday ? 'today' : 'upcoming';
+  const dueLabel = overdue ? `⏰ Overdue · ${formatDate(item.due)}`
+    : dueToday ? `📅 Due today`
+    : `Due ${formatDate(item.due)}`;
+
+  const priorityBadge = item.priority === 'urgent'
+    ? '<span class="badge badge-urgent">Urgent</span>' : '';
+
+  const ownerHtml = item.owners.map(o => {
+    const person = people.find(p => p.initials === o);
+    const tip = person ? `${person.name} · ${person.role}` : o;
+    return `<div class="avatar" data-tooltip="${tip}">${o}</div>`;
+  }).join('');
+
+  return `
+    <div class="work-card ${extraCls}">
+      <div class="card-top">
+        <div class="card-title">${escHtml(item.title)}</div>
+        <div style="display:flex;gap:4px;flex-shrink:0">${priorityBadge}${statusBadge}</div>
+      </div>
+      <div class="card-meta">
+        <span class="meta-chip">${escHtml(item.id)}</span>
+        <span class="meta-chip">${escHtml(item.client)}</span>
+        <span class="meta-chip type">${escHtml(item.type)}</span>
+      </div>
+      <div class="card-bottom">
+        <span class="due-date ${dueClass}">${dueLabel}</span>
+        <div class="owners">${ownerHtml}</div>
+      </div>
+    </div>`;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────
+function formatDate(d) {
+  if (!d) return '';
+  const [y, m, day] = d.split('-');
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${parseInt(day)} ${months[parseInt(m)-1]}`;
+}
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Event listeners ───────────────────────────────────────────────
+// Summary cards
+document.querySelectorAll('.summary-card').forEach(card => {
+  const handler = () => {
+    const f = card.dataset.filter;
+    activeStatusFilter = activeStatusFilter === f ? 'all' : f;
+    // reset secondary filters when using summary shortcut
+    if (activeStatusFilter !== 'all') {
+      filters.search = ''; filters.client = ''; filters.owner = '';
+      filters.type = ''; filters.priority = '';
+      document.getElementById('searchInput').value = '';
+      document.getElementById('clientFilter').value = '';
+      document.getElementById('ownerFilter').value = '';
+      document.getElementById('typeFilter').value = '';
+      document.getElementById('priorityFilter').value = '';
+    }
+    document.querySelectorAll('.summary-card').forEach(c => c.classList.remove('active'));
+    if (activeStatusFilter !== 'all') card.classList.add('active');
+    render();
+  };
+  card.addEventListener('click', handler);
+  card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') handler(); });
+});
+
+// Filters
+document.getElementById('searchInput').addEventListener('input', e => {
+  filters.search = e.target.value.trim();
+  activeStatusFilter = 'all';
+  document.querySelectorAll('.summary-card').forEach(c => c.classList.remove('active'));
+  render();
+});
+['clientFilter','ownerFilter','typeFilter','priorityFilter'].forEach(id => {
+  document.getElementById(id).addEventListener('change', e => {
+    filters[id.replace('Filter','')] = e.target.value;
+    activeStatusFilter = 'all';
+    document.querySelectorAll('.summary-card').forEach(c => c.classList.remove('active'));
+    render();
+  });
+});
+document.getElementById('resetBtn').addEventListener('click', () => {
+  filters.search = ''; filters.client = ''; filters.owner = '';
+  filters.type = ''; filters.priority = '';
+  activeStatusFilter = 'all';
+  document.getElementById('searchInput').value = '';
+  document.getElementById('clientFilter').value = '';
+  document.getElementById('ownerFilter').value = '';
+  document.getElementById('typeFilter').value = '';
+  document.getElementById('priorityFilter').value = '';
+  document.querySelectorAll('.summary-card').forEach(c => c.classList.remove('active'));
+  render();
+});
+
+// View state
+document.querySelectorAll('.state-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    viewState = btn.dataset.state;
+    document.querySelectorAll('.state-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    applyViewState();
+  });
+});
+
+loadData();
+</script>
+</body>
+</html>
